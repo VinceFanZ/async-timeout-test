@@ -66,6 +66,7 @@
 
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
+import { useTimeoutFn } from '@vueuse/core'
 
 // API 响应数据类型（兼容多种 API 响应格式）
 type ApiResponse = Record<string, unknown>
@@ -77,7 +78,8 @@ const responseHistory = ref<Array<{ time: string; data: ApiResponse }>>([])
 const apiUrl = ref('https://jsonplaceholder.typicode.com/posts/1') // 默认测试 API
 const currentPollId = ref(0) // 当前轮询标识
 
-let pollTimer: number | null = null
+// 当前的定时器控制器
+let pollTimer: (() => void) | null = null
 let currentPollIdForRequest = 0 // 当前请求使用的标识（用于同一轮询会话内）
 
 // 构建查询字符串（只包含轮询标识）
@@ -202,17 +204,22 @@ const continuePolling = async (pollId: number, currentVersion: number) => {
 
   // 继续设置下一个定时器
   console.log('设置下一个定时器，标识:', pollId, 'version:', currentVersion)
-  pollTimer = globalThis.setTimeout(() => {
-    continuePolling(pollId, currentVersion)
-    console.log('执行下一个定时器，标识:', pollId, 'version:', currentVersion)
-  }, interval.value)
+  const { stop } = useTimeoutFn(
+    () => {
+      continuePolling(pollId, currentVersion)
+      console.log('执行下一个定时器，标识:', pollId, 'version:', currentVersion)
+    },
+    interval.value,
+    { immediate: true },
+  )
+  pollTimer = stop
 }
 
 // 开始轮询（点击按钮时调用）
 const startPolling = async () => {
   // 如果已经有定时器在运行，先停止它
-  if (pollTimer !== null) {
-    clearTimeout(pollTimer)
+  if (pollTimer) {
+    pollTimer()
     pollTimer = null
     console.log('清除之前的定时器')
   }
@@ -229,10 +236,15 @@ const startPolling = async () => {
 
   // 继续设置下一个定时器
   console.log('设置下一个定时器，标识:', currentPollIdForRequest, 'version:', currentVersion)
-  pollTimer = globalThis.setTimeout(() => {
-    continuePolling(currentPollIdForRequest, currentVersion)
-    console.log('执行下一个定时器，标识:', currentPollIdForRequest, 'version:', currentVersion)
-  }, interval.value)
+  const { stop } = useTimeoutFn(
+    () => {
+      continuePolling(currentPollIdForRequest, currentVersion)
+      console.log('执行下一个定时器，标识:', currentPollIdForRequest, 'version:', currentVersion)
+    },
+    interval.value,
+    { immediate: true },
+  )
+  pollTimer = stop
 
   // // 如果版本已变化，不继续轮询
   // if (currentVersion !== version) {
@@ -257,8 +269,8 @@ const startPolling = async () => {
 
 // 停止轮询
 const stopPolling = () => {
-  if (pollTimer !== null) {
-    clearTimeout(pollTimer)
+  if (pollTimer) {
+    pollTimer()
     pollTimer = null
   }
 }
