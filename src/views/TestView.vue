@@ -5,8 +5,8 @@
       <div class="status-bar">
         <div class="status-item">
           <span class="label">状态：</span>
-          <span :class="['status', isPolling ? 'polling' : 'stopped']">
-            {{ isPolling ? '轮询中' : '已停止' }}
+          <span :class="['status', pollTimer !== null ? 'polling' : 'stopped']">
+            {{ pollTimer !== null ? '轮询中' : '已停止' }}
           </span>
         </div>
         <div class="status-item">
@@ -20,8 +20,8 @@
       </div>
 
       <div class="controls">
-        <button @click="startPolling" :disabled="isPolling" class="btn btn-start">开始轮询</button>
-        <button @click="stopPolling" :disabled="!isPolling" class="btn btn-stop">停止轮询</button>
+        <button @click="startPolling" class="btn btn-start">开始轮询</button>
+        <button @click="stopPolling" class="btn btn-stop">停止轮询</button>
         <button @click="resetData" class="btn btn-reset">重置数据</button>
       </div>
 
@@ -61,8 +61,6 @@ interface ApiResponse {
   }
 }
 
-// 轮询状态
-const isPolling = ref(false)
 const pollCount = ref(0)
 const interval = ref(3000) // 默认 3 秒
 const lastResponse = ref<ApiResponse | null>(null)
@@ -89,25 +87,48 @@ const mockApi = async (): Promise<ApiResponse> => {
   }
 }
 
-// 执行一次轮询
-const executePoll = async () => {
+const updateResponse = (response: ApiResponse) => {
+  // 保存到历史记录（最多保存 5 条）
+  const now = new Date()
+  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now
+    .getMinutes()
+    .toString()
+    .padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
+
+  responseHistory.value.unshift({ time: timeStr, data: response })
+  if (responseHistory.value.length > 5) {
+    responseHistory.value.pop()
+  }
+}
+
+let version = 0
+
+// 开始轮询
+const startPolling = async () => {
+  const currentVersion = ++version
+  console.log('开始 version', currentVersion)
+
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer)
+    pollTimer = null
+    console.log('开始 clearTimeout version', version)
+  }
+  // 立即执行一次
   try {
+    console.log('执行 currentVersion', currentVersion)
     const response = await mockApi()
+    console.log('执行 mockApi currentVersion', currentVersion)
     lastResponse.value = response
     pollCount.value++
-
-    // 保存到历史记录（最多保存 5 条）
-    const now = new Date()
-    const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now
-      .getMinutes()
-      .toString()
-      .padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-
-    responseHistory.value.unshift({ time: timeStr, data: response })
-    if (responseHistory.value.length > 5) {
-      responseHistory.value.pop()
+    updateResponse(response)
+    if (currentVersion !== version) {
+      console.log('版本不一致，', currentVersion, version)
     }
   } catch (error) {
+    if (currentVersion !== version) {
+      console.log('版本不一致，error', currentVersion, version)
+    }
+    console.log('执行 error currentVersion', currentVersion)
     console.error('轮询请求失败:', error)
     lastResponse.value = {
       code: 500,
@@ -119,29 +140,18 @@ const executePoll = async () => {
       },
     }
   }
-}
-
-// 开始轮询
-const startPolling = () => {
-  if (isPolling.value) return
-
-  isPolling.value = true
-  // 立即执行一次
-  executePoll()
-
+  console.log('执行接口后 executePoll version', version)
   // 设置定时器
-  pollTimer = globalThis.setInterval(() => {
-    if (isPolling.value) {
-      executePoll()
-    }
+  pollTimer = globalThis.setTimeout(() => {
+    startPolling()
+    console.log('执行下一个 setTimeout version', version)
   }, interval.value)
 }
 
 // 停止轮询
 const stopPolling = () => {
-  isPolling.value = false
   if (pollTimer !== null) {
-    clearInterval(pollTimer)
+    clearTimeout(pollTimer)
     pollTimer = null
   }
 }
