@@ -155,16 +155,16 @@ const executePoll = async (pollId: number, currentVersion: number) => {
     lastResponse.value = response
     pollCount.value++
     updateResponse(response)
-    // if (currentVersion !== version) {
-    //   console.log('版本不一致，', currentVersion, version)
-    //   return false // 版本不一致，不继续轮询
-    // }
+    if (currentVersion !== version) {
+      console.log('版本不一致，', currentVersion, version)
+      return false // 版本不一致，不继续轮询
+    }
     return true
   } catch (error) {
-    // if (currentVersion !== version) {
-    //   console.log('版本不一致，error', currentVersion, version)
-    //   return false // 版本不一致，不继续轮询
-    // }
+    if (currentVersion !== version) {
+      console.log('版本不一致，error', currentVersion, version)
+      return false // 版本不一致，不继续轮询
+    }
     console.log('请求失败，标识:', pollId, 'currentVersion:', currentVersion)
     console.error('轮询请求失败:', error)
     const errorMessage = error instanceof Error ? error.message : '未知错误'
@@ -183,19 +183,19 @@ const executePoll = async (pollId: number, currentVersion: number) => {
 // 继续轮询（使用相同的 pollId）
 const continuePolling = async (pollId: number, currentVersion: number) => {
   // 如果版本已变化，不继续轮询
-  // if (currentVersion !== version) {
-  //   console.log('版本已变化，停止轮询', currentVersion, version)
-  //   return
-  // }
+  if (currentVersion !== version) {
+    console.log('版本已变化，停止轮询', currentVersion, version)
+    return
+  }
 
   // 执行一次请求
   const shouldContinue = await executePoll(pollId, currentVersion)
 
   // 如果版本已变化，不继续轮询
-  // if (currentVersion !== version) {
-  //   console.log('版本已变化，停止轮询', currentVersion, version)
-  //   return
-  // }
+  if (currentVersion !== version) {
+    console.log('版本已变化，停止轮询', currentVersion, version)
+    return
+  }
 
   // 如果不应继续，停止轮询
   if (!shouldContinue) {
